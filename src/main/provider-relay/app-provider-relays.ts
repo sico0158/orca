@@ -28,6 +28,8 @@ import {
 export { type KeptProviderRelay, keptProviderRelay } from './provider-relay-launch-inventory'
 import { providerRelayRoute, withRelaySpawnAdmission } from './provider-relay-route'
 import { providerRelayRunGate } from './provider-relay-run-liveness'
+import { refuseUnprovenUnroutedRun } from './provider-relay-unrouted-gate'
+export { refuseUnprovenUnroutedRun } from './provider-relay-unrouted-gate'
 import {
   forgetProviderRelayRunPlacement,
   noteProviderRelayRunPlacement
@@ -41,7 +43,9 @@ export {
 } from './provider-relay-route'
 export {
   installProviderRelayRunGate,
+  providerRelayRunGateInstalled,
   providerRelayRunLiveness,
+  unroutedProviderRelayRunLiveness,
   type ProviderRelayRunLiveness,
   type ProviderRelayRunRecord
 } from './provider-relay-run-liveness'
@@ -230,7 +234,10 @@ async function reattachListed(launch: ProviderRelayLaunch): Promise<RelayedProvi
       ? await providerRelayRunGate(launch.chatKey, 'unknown')
       : 'gone'
   if (verdict !== 'gone') {
-    throw new KeptProviderRelayUnreachableError(launch.chatKey, newerRefused && verdict === 'kept')
+    throw new KeptProviderRelayUnreachableError(
+      launch.chatKey,
+      newerRefused && verdict === 'kept' ? 'newer-orca' : 'unreachable'
+    )
   }
   forgetKeptProviderRelay(launch.chatKey, relay)
   // A failed attach never drops unread output.
@@ -252,6 +259,8 @@ export async function launchRelayedProviderProcess(
   launch: ProviderProcessLaunch,
   relay: ProviderRelayLaunch
 ): Promise<RelayedProviderProcess | null> {
+  // Before anything below changes: a refused open retires nothing.
+  await refuseUnprovenUnroutedRun(relay.chatKey)
   handedBack.delete(relay.chatKey)
   forgetProviderRelayRunPlacement(relay.chatKey)
   // An agent spawned for this chat whose first attach failed may still run: none starts beside it.
